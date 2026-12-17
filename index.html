@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Freqtrade">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0e16">
+<link rel="apple-touch-icon" href="icono.png">
+<title>Freqtrade · panel de simulación</title>
+<style>
+:root{--bg:#0a0e16;--card:#0f1521;--line:#1b2434;--tx:#e6ebf5;--mut:#7d8aa3;--up:#4ade80;--dn:#f87171;--acc:#60a5fa;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+header{position:sticky;top:0;z-index:5;background:rgba(10,14,22,.94);border-bottom:1px solid var(--line);padding:10px 14px}
+.brand{font-weight:700;letter-spacing:.14em;font-size:13px}.brand small{color:var(--mut);font-weight:400;letter-spacing:.08em;margin-left:8px}
+.top{display:flex;gap:20px;overflow-x:auto;padding-top:8px}.top>div{flex:0 0 auto}
+.k{font-size:10px;color:var(--mut);letter-spacing:.1em;text-transform:uppercase}.top .v{font-size:16px;font-weight:600}
+main{padding:14px;max-width:1100px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.grid .card,.two .card{margin-bottom:0}
+.card h3{margin:0 0 10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.kpi .v{font-size:22px;font-weight:600;margin-top:4px}.kpi .s{font-size:12px;color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.warn{color:var(--warn)}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid var(--line)}
+.chip.up{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.35)}.chip.dn{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.35)}.chip.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.row .l{min-width:0}.row .sub{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{font-size:10px;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;font-weight:500;text-align:right;padding:4px 6px}td{padding:7px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.gap{position:relative;height:8px;background:#162033;border-radius:4px;min-width:90px}.gap i{position:absolute;top:0;height:100%;border-radius:4px}.gap b{position:absolute;left:50%;top:-2px;width:1px;height:12px;background:var(--mut)}
+.bar{height:6px;background:#162033;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+#chart{position:relative}#chart svg{width:100%;height:auto;display:block;touch-action:none}
+#tip{position:absolute;pointer-events:none;background:#0a0e16;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap}
+.note{font-size:12px;color:var(--mut);margin-top:8px}.quote{border-left:2px solid var(--warn);padding:4px 10px;margin:8px 0;font-size:13px}
+footer{color:var(--mut);font-size:12px;text-align:center;padding:10px 14px 24px}
+</style></head>
+<body>
+<header><div class="brand" style="display:flex;justify-content:space-between;align-items:center"><span>FREQTRADE<small>PAPEL · DINERO FICTICIO</small></span><button id="act" style="background:#162033;color:#e6ebf5;border:1px solid #1b2434;border-radius:8px;padding:5px 12px;font-size:12px">Actualizar</button></div><div class="top mono" id="barra"></div></header>
+<main>
+<div class="grid mono" id="kpis"></div>
+<div class="card"><h3><span>Evolución del capital</span><span id="rango"></span></h3><div id="chart"></div><div class="note" id="chartnote"></div></div>
+<div class="two">
+ <div class="card"><h3><span>Operaciones abiertas</span><span id="nab"></span></h3><div id="abiertas"></div></div>
+ <div class="card"><h3><span>Operaciones cerradas</span><span id="ncer"></span></h3><div id="cerradas"></div></div>
+</div>
+<div class="card"><h3><span>Qué ve el bot en cada moneda</span><span id="difnote"></span></h3><div style="overflow-x:auto"><table id="diag"></table></div><div class="note">La barra muestra la distancia entre la media de 20 velas y la de 50. Compra cuando la de 20 cruza hacia arriba.</div></div>
+<div class="two">
+ <div class="card"><h3><span>Riesgo del mercado (IA y reglas)</span><span id="riesgochip"></span></h3><div id="riesgo"></div></div>
+ <div class="card"><h3><span>Experimento de machine learning</span><span class="mut">solo observa</span></h3><div id="ml"></div></div>
+</div>
+<div class="card"><h3><span>Revisor de resultados</span><span id="revfecha"></span></h3><div id="revisor"></div></div>
+</main>
+<footer>Resultados ficticios. No es asesoramiento financiero. Generado <span id="gen"></span></footer>
+<script>
+const D={"generado": "2026-12-17T22:43:04+00:00", "inicial": 768.0, "kpi": {"capital": 768.0, "hoy_eur": 0.0, "caida_pct": 0.0, "n_cerradas": 0, "n_abiertas": 0, "n_ganadoras": 0, "acierto_pct": 0, "realizado": 0, "latente": 0.0, "media": 0, "mejor": 0, "peor": 0, "costes": 0}, "historial": [["2026-12-12T18:56:02+00:00", 768.0], ["2026-12-12T21:13:09+00:00", 768.0], ["2026-12-13T01:51:30+00:00", 768.0], ["2026-12-13T06:11:01+00:00", 768.0], ["2026-12-13T09:55:35+00:00", 768.0], ["2026-12-13T13:30:59+00:00", 768.0], ["2026-12-13T17:19:00+00:00", 768.0], ["2026-12-13T18:02:09+00:00", 768.0], ["2026-12-13T21:03:10+00:00", 768.0], ["2026-12-14T01:46:00+00:00", 768.0], ["2026-12-14T05:56:31+00:00", 768.0], ["2026-12-14T10:30:29+00:00", 768.0], ["2026-12-14T14:00:16+00:00", 768.0], ["2026-12-14T17:44:48+00:00", 768.0], ["2026-12-14T21:20:54+00:00", 768.0], ["2026-12-15T01:43:11+00:00", 768.0], ["2026-12-15T05:49:41+00:00", 768.0], ["2026-12-15T10:06:08+00:00", 768.0], ["2026-12-15T13:44:58+00:00", 768.0], ["2026-12-15T17:34:24+00:00", 768.0], ["2026-12-15T21:17:40+00:00", 768.0], ["2026-12-16T01:20:05+00:00", 768.0], ["2026-12-16T04:49:40+00:00", 768.0], ["2026-12-16T09:01:18+00:00", 768.0], ["2026-12-16T12:58:03+00:00", 768.0], ["2026-12-16T16:46:08+00:00", 768.0], ["2026-12-16T20:47:48+00:00", 768.0], ["2026-12-17T01:01:56+00:00", 768.0], ["2026-12-17T04:51:06+00:00", 768.0], ["2026-12-17T08:57:09+00:00", 768.0], ["2026-12-17T12:56:12+00:00", 768.0], ["2026-12-17T16:49:05+00:00", 768.0], ["2026-12-17T20:44:40+00:00", 768.0], ["2026-12-17T20:54:08+00:00", 768.0], ["2026-12-17T22:32:37+00:00", 768.0], ["2026-12-17T22:43:04+00:00", 768.0]], "abiertas": [], "cerradas": [], "diagnostico": [{"moneda": "LINK/EUR", "precio": 7.12637, "hueco_pct": -0.59, "rsi": 68.2, "entrada": false}, {"moneda": "ADA/EUR", "precio": 0.121286, "hueco_pct": -0.6, "rsi": 67.9, "entrada": false}, {"moneda": "ETH/EUR", "precio": 1386.99, "hueco_pct": -1.07, "rsi": 63.0, "entrada": false}, {"moneda": "XRP/EUR", "precio": 0.72742, "hueco_pct": -1.55, "rsi": 61.5, "entrada": false}, {"moneda": "SOL/EUR", "precio": 53.74, "hueco_pct": -1.97, "rsi": 58.7, "entrada": false}, {"moneda": "JUP/EUR", "precio": 0.18676, "hueco_pct": -1.97, "rsi": 64.1, "entrada": false}, {"moneda": "FET/EUR", "precio": 0.0861, "hueco_pct": -2.14, "rsi": 70.1, "entrada": false}, {"moneda": "BTC/EUR", "precio": 42746.4, "hueco_pct": -2.24, "rsi": 52.4, "entrada": false}, {"moneda": "NEAR/EUR", "precio": 2.1702, "hueco_pct": -5.46, "rsi": 46.9, "entrada": false}, {"moneda": "LTC/EUR", "precio": 38.87, "hueco_pct": 2.96, "rsi": 61.6, "entrada": false}, {"moneda": "DOT/EUR", "precio": 0.5434, "hueco_pct": 0.6, "rsi": 67.3, "entrada": false}, {"moneda": "AVAX/EUR", "precio": 5.632, "hueco_pct": 0.54, "rsi": 70.3, "entrada": false}], "diag_revisado": "2026-12-17T22:40:33+00:00", "contexto": {"fecha": "2026-12-17T22:39:43+00:00", "riesgo_reglas": "alto", "riesgo_ia": null, "riesgo_final": "alto", "factor": 0.0, "motivo_ia": "", "datos": {"fear_greed": 8, "fear_greed_texto": "Extreme Fear", "btc_precio": 41225, "btc_media50": 56549, "btc_media200": 61077, "btc_cambio_30d_pct": -30.1}, "titulares": [], "notas": []}, "ml": {"veredicto": "Muy pronto para saber: faltan 51 predicciones resueltas para evaluar de verdad.", "forward": {"n": 9, "base": 0.0, "top_tercio": 0.0, "ret_medio_top": -0.7, "ret_medio_total": -2.18}, "backtest": {"base": 0.305, "top20": 0.43}, "hoy": {"BTC/EUR": 0.262, "ETH/EUR": 0.229, "SOL/EUR": 0.294}}, "revisor": {"fecha": "", "obs": [], "ia": ""}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(n,d)=>Math.abs(n).toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const eur=n=>(n<0?'−':'')+nf(n,2)+' €';
+const sg=n=>(n>=0?'+':'−')+nf(n,2)+' €';
+const pc=(n,d)=>(n>=0?'+':'−')+nf(n,d==null?1:d)+' %';
+const cl=n=>n>=0?'up':'dn';
+const MOT={exit_signal:'las medias se cruzaron a la baja',stop_loss:'tocó el stop del 10 %',roi:'objetivo alcanzado',force_exit:'cierre manual'};
+const fdt=t=>{const d=new Date(t);return isNaN(d)?esc(t):d.toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})};
+const K=D.kpi||{};
+function barra(){
+ const items=[['Capital',eur(K.capital),''],['Hoy',sg(K.hoy_eur),cl(K.hoy_eur)],['Caída máx.',pc(K.caida_pct),K.caida_pct<-5?'dn':''],
+  ['Operaciones',K.n_cerradas+' cerradas · '+K.n_abiertas+' abiertas',''],['Acierto',K.n_cerradas?nf(K.acierto_pct,0)+' %':'–','']];
+ const r=(D.contexto||{}).riesgo_final;
+ if(r)items.push(['Riesgo IA',r.toUpperCase(),r==='alto'?'dn':r==='medio'?'warn':'up']);
+ $('#barra').innerHTML=items.map(i=>`<div><div class="k">${i[0]}</div><div class="v ${i[2]}">${esc(i[1])}</div></div>`).join('');
+ $('#gen').textContent=D.generado?fdt(D.generado)+' UTC':'';
+}
+function kpis(){
+ const n=K.n_cerradas;
+ const c=[['Operaciones',String(n),K.n_abiertas+' abiertas',''],['Acierto',n?nf(K.acierto_pct,0)+' %':'–',K.n_ganadoras+' ganadoras',''],
+  ['Resultado neto',sg(K.realizado),pc(K.realizado/D.inicial*100,2)+' del capital',cl(K.realizado)],
+  ['Media por operación',n?sg(K.media):'–','',n?cl(K.media):''],['Mejor operación',n?sg(K.mejor):'–','',n?'up':''],
+  ['Peor operación',n?sg(K.peor):'–','',n?'dn':''],['Costes',eur(-K.costes),'comisiones estimadas','dn'],['Latente',sg(K.latente),'operaciones abiertas',cl(K.latente)]];
+ $('#kpis').innerHTML=c.map(x=>`<div class="card kpi"><div class="k">${x[0]}</div><div class="v ${x[3]}">${esc(x[1])}</div><div class="s">${esc(x[2])}</div></div>`).join('');
+}
+function chart(){
+ const h=D.historial||[];
+ if(h.length<2){$('#chart').innerHTML='<div class="mut">El gráfico aparecerá cuando haya al menos dos revisiones.</div>';return}
+ const W=760,H=250,L=58,R=12,T=12,B=24,base=D.inicial;
+ const ts=h.map(p=>Date.parse(p[0])),vs=h.map(p=>p[1]);
+ let lo=Math.min(base,...vs),hi=Math.max(base,...vs);const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
+ const t0=ts[0],t1=ts[ts.length-1]>ts[0]?ts[ts.length-1]:ts[0]+1;
+ const X=t=>L+(W-L-R)*(t-t0)/(t1-t0),Y=v=>T+(H-T-B)*(hi-v)/(hi-lo),yb=Y(base);
+ const pts=h.map((p,i)=>X(ts[i]).toFixed(1)+','+Y(vs[i]).toFixed(1));
+ const line=pts.join(' '),area=pts[0].split(',')[0]+','+yb+' '+line+' '+X(ts[ts.length-1]).toFixed(1)+','+yb;
+ let g='';for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#1b2434"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="#7d8aa3">${nf(v,0)}</text>`}
+ let ex='';for(let i=0;i<4;i++){const t=t0+(t1-t0)*i/3;ex+=`<text x="${X(t)}" y="${H-6}" text-anchor="${i==0?'start':i==3?'end':'middle'}" font-size="11" fill="#7d8aa3">${fdt(t)}</text>`}
+ $('#chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución del capital simulado">
+ <defs><clipPath id="ca"><rect x="0" y="0" width="${W}" height="${yb}"/></clipPath><clipPath id="cb"><rect x="0" y="${yb}" width="${W}" height="${H}"/></clipPath></defs>${g}${ex}
+ <line x1="${L}" x2="${W-R}" y1="${yb}" y2="${yb}" stroke="#7d8aa3" stroke-dasharray="4 4"/>
+ <polygon points="${area}" fill="#4ade80" opacity=".12" clip-path="url(#ca)"/><polygon points="${area}" fill="#f87171" opacity=".12" clip-path="url(#cb)"/>
+ <polyline points="${line}" fill="none" stroke="#4ade80" stroke-width="2" clip-path="url(#ca)"/><polyline points="${line}" fill="none" stroke="#f87171" stroke-width="2" clip-path="url(#cb)"/>
+ <line id="cur" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#7d8aa3" style="display:none"/></svg><div id="tip" class="mono"></div>`;
+ const svg=$('#chart svg'),tip=$('#tip'),cur=$('#cur');
+ const mover=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;let j=0,b=1e18;ts.forEach((t,i)=>{const d=Math.abs(X(t)-x);if(d<b){b=d;j=i}});
+  const px=X(ts[j]);cur.setAttribute('x1',px);cur.setAttribute('x2',px);cur.style.display='';tip.style.display='block';
+  tip.textContent=fdt(ts[j])+' UTC · '+eur(vs[j]);tip.style.left=Math.min(Math.max(px/W*r.width-60,0),r.width-170)+'px';tip.style.top='0px'};
+ svg.addEventListener('pointermove',mover);svg.addEventListener('pointerdown',mover);
+ $('#rango').textContent=h.length+' puntos';
+ $('#chartnote').textContent='Línea punteada: capital inicial ('+eur(base)+'). Verde por encima y roja por debajo.';
+}
+function abiertas(){
+ const a=D.abiertas||[];$('#nab').textContent=a.length;
+ $('#abiertas').innerHTML=a.length?a.map(x=>`<div class="row"><div class="l"><b>${esc(x.moneda)}</b> <span class="chip">al alza</span><div class="sub">entró a ${esc(x.entrada)} · ${fdt(x.fecha)}</div></div><div class="mono" style="text-align:right"><div>${eur(x.valor)}</div><div class="${cl(x.ganancia_pct)}">${pc(x.ganancia_pct,2)}</div></div></div>`).join(''):'<div class="mut">Ninguna: todo en efectivo.</div>';
+}
+function cerradas(){
+ const c=(D.cerradas||[]).slice().reverse();$('#ncer').textContent=D.kpi.n_cerradas;
+ $('#cerradas').innerHTML=c.length?c.map(x=>`<div class="row"><div class="l"><b>${esc(x.moneda)}</b> <span class="chip">al alza</span><div class="sub">${fdt(x.fecha)} · ${esc(MOT[x.motivo]||x.motivo)}</div></div><div class="mono ${cl(x.resultado_eur)}">${sg(x.resultado_eur)}</div></div>`).join(''):'<div class="mut">Todavía no ha cerrado ninguna.</div>';
+}
+function diag(){
+ const d=D.diagnostico||[];
+ if(!d.length){$('#diag').innerHTML='<tr><td class="mut">Freqtrade todavía no ha analizado ninguna moneda.</td></tr>';return}
+ $('#difnote').textContent=(D.diag_revisado?'revisado '+fdt(D.diag_revisado)+' UTC':'');
+ $('#diag').innerHTML='<tr><th>Moneda</th><th>Precio €</th><th>Media 20 vs 50</th><th>Distancia</th><th>RSI</th><th>Estado</th></tr>'+d.map(x=>{
+  if(x.sin_datos)return`<tr><td><b>${esc(x.moneda)}</b></td><td colspan="5" class="mut" style="text-align:left">sin datos (¿Kraken no la ofrece?)</td></tr>`;
+  const w=Math.min(Math.abs(x.hueco_pct)*10,50),col=x.hueco_pct>=0?'#4ade80':'#f87171',left=x.hueco_pct>=0?50:50-w;
+  const st=x.entrada?'<span class="chip up">señal de entrada</span>':x.hueco_pct>0?'<span class="chip">ya cruzó</span>':'<span class="chip warn">espera el cruce</span>';
+  return`<tr><td><b>${esc(x.moneda)}</b></td><td class="mono">${esc(x.precio)}</td><td class="mono ${cl(x.hueco_pct)}">${pc(x.hueco_pct)}</td><td><div class="gap"><b></b><i style="left:${left}%;width:${w}%;background:${col}"></i></div></td><td class="mono">${nf(x.rsi,0)}</td><td>${st}</td></tr>`}).join('');
+}
+function riesgo(){
+ const c=D.contexto;
+ if(!c){$('#riesgo').innerHTML='<div class="mut">Sin datos de IA todavía.</div>';return}
+ const r=c.riesgo_final,k=r==='alto'?'dn':r==='medio'?'warn':'up',dt=c.datos||{};
+ $('#riesgochip').innerHTML=`<span class="chip ${k}">${esc(r.toUpperCase())}</span>`;
+ const fg=dt.fear_greed,ef={alto:'No abre compras nuevas.',medio:'Compra la mitad.',bajo:'Compras de tamaño normal.'}[r];
+ $('#riesgo').innerHTML=`<div class="row"><span>Efecto en el bot</span><b>${esc(ef)}</b></div>
+ <div class="row"><span>Reglas</span><span>${esc(c.riesgo_reglas)}</span></div><div class="row"><span>IA con titulares</span><span>${esc(c.riesgo_ia||'sin clave')}</span></div>
+ ${fg!=null?`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>Miedo y codicia</span><b class="mono">${esc(fg)} · ${esc(dt.fear_greed_texto)}</b></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,fg)}%"></i></div></div>`:''}
+ ${dt.btc_precio?`<div class="row"><span>BTC</span><span class="mono">${esc(dt.btc_precio)} € · <span class="${cl(dt.btc_cambio_30d_pct)}">${pc(dt.btc_cambio_30d_pct)} en 30 días</span></span></div>`:''}
+ ${c.motivo_ia?`<div class="quote">${esc(c.motivo_ia)}</div>`:''}
+ ${(c.titulares||[]).slice(0,4).map(t=>`<div class="sub mut" style="padding:3px 0">· ${esc(t)}</div>`).join('')}`;
+}
+function ml(){
+ const m=D.ml;
+ if(!m||!m.veredicto){$('#ml').innerHTML='<div class="mut">El experimento empezará en la primera revisión del día.</div>';return}
+ const f=m.forward||{n:0},bt=m.backtest||{};
+ $('#ml').innerHTML=`<div class="quote">${esc(m.veredicto)}</div>
+ <div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>Predicciones comprobadas</span><b class="mono">${f.n} / 60</b></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,f.n/60*100)}%"></i></div></div>
+ ${bt.top20!=null?`<div class="row"><span>Con datos pasados acierta (mejores señales)</span><b class="mono">${nf(bt.top20*100,0)} % vs ${nf(bt.base*100,0)} % azar</b></div>`:''}
+ ${f.n?`<div class="row"><span>En tiempo real (tercio más seguro)</span><b class="mono">${nf((f.top_tercio||0)*100,0)} % vs ${nf((f.base||0)*100,0)} %</b></div>`:''}
+ ${Object.entries(m.hoy||{}).map(([p,v])=>`<div class="row"><span>${esc(p)} sube más de 1 % en 24 h</span><b class="mono">${nf(v*100,0)} %</b></div>`).join('')}`;
+}
+function revisor(){
+ const r=D.revisor;
+ if(!r||!r.obs||!r.obs.length){$('#revisor').innerHTML='<div class="mut">Se activará cuando haya 5 operaciones cerradas nuevas. Hasta entonces no hay propuestas.</div>';return}
+ $('#revfecha').textContent=fdt(r.fecha)+' UTC';
+ $('#revisor').innerHTML=r.obs.map(o=>`<div class="quote">${esc(o)}</div>`).join('')+(r.ia?`<div class="sub" style="white-space:pre-wrap">${esc(r.ia)}</div>`:'')+'<div class="note">Son sugerencias: el bot no cambia nada solo.</div>';
+}
+const cargado=Date.now(),recarga=()=>{location.href=location.pathname+'?t='+Date.now()};
+$('#act').onclick=recarga;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-cargado>300000)recarga()});
+try{barra();kpis();chart();abiertas();cerradas();diag();riesgo();ml();revisor()}catch(e){document.body.insertAdjacentHTML('afterbegin','<pre style="color:#f87171;padding:14px">Error al dibujar el panel: '+esc(e.message)+'</pre>')}
+</script></body></html>
